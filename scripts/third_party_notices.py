@@ -122,15 +122,22 @@ def plain(markup: str) -> str:
     return re.sub(r"\n\s*\n+", "\n\n", "\n".join(line.strip() for line in text.splitlines())).strip()
 
 
-def standard_library(docs: Path, sysroot: Path) -> tuple[str, list[tuple[str, str, str]]]:
+def standard_library(docs: Path, sysroot: Path, targets: list[str]) -> tuple[str, list[tuple[str, str, str]]]:
     """The notices the Rust toolchain ships for its standard library: the part on its
     own sources, and (crate, file, text) for the crates compiled into it. The page
     also covers the tools the library is developed with; those are left out by
-    looking at which compiled crates the toolchain installs for its targets."""
+    looking at which compiled crates the toolchain installs for the targets -- for
+    this host in place of a target that is not installed: apart from the Windows
+    import library they are the same crates."""
     page = docs / "COPYRIGHT-library.html"
     if not page.is_file():
         sys.exit(f"the Rust toolchain has no {page}, so the standard library's notices are unknown")
-    compiled = {re.sub(r"^lib|-[0-9a-f]+$", "", f.stem) for f in sysroot.glob("lib/rustlib/*/lib/*.rlib")}
+    host = re.search(r"^host: (\S+)$", run(["rustc", "-vV"]), re.M).group(1)
+    installed = sysroot / "lib" / "rustlib"
+    folders = {installed / (t if (installed / t / "lib").is_dir() else host) / "lib" for t in targets}
+    compiled = {re.sub(r"^lib|-[0-9a-f]+$", "", f.stem) for folder in folders for f in folder.glob("*.rlib")}
+    if compiled and any("windows" in t for t in targets):
+        compiled.add("windows_link")
     in_tree, _, crates = page.read_text(encoding="utf-8").partition('id="out-of-tree-dependencies"')
     in_tree = in_tree[in_tree.index('<h2 id="short-version">'):in_tree.rindex("<h2")]
     if not compiled or not crates:
@@ -203,7 +210,7 @@ def main() -> int:
     if problems:
         sys.exit("third-party notices not written:\n  " + "\n  ".join(problems))
 
-    std_intro, std_notices = standard_library(docs, sysroot)
+    std_intro, std_notices = standard_library(docs, sysroot, targets)
     for licence in ("Apache-2.0", "MIT", "Unicode-3.0"):
         add((docs / "licenses" / f"{licence}.txt").read_text(encoding="utf-8"), f"the Rust standard library ({licence})")
     for crate, file, text in std_notices:
