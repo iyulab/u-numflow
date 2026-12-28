@@ -8,6 +8,11 @@ Maintained from 0.2.1 onward; earlier entries list release dates only (see git h
 
 ## [Unreleased]
 
+### Added
+
+- The NuGet and npm packages carry `LICENSE` and `THIRD-PARTY-NOTICES`: the crates compiled into the native libraries
+  and the WebAssembly module, with their licence texts, taken from the build being packed.
+
 ### Fixed
 
 - The gamma CDF and survival function at shapes of 10¹⁰ and more (the Wilson–Hilferty limit) formed `(x/a)^(1/3) − 1` as

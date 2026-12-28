@@ -227,6 +227,10 @@ jobs:
       # with reflection-based JSON disabled, so build the library first.
       - name: Build the native library
         run: cargo build --features ffi
+      # A crate whose licence is not accepted, or not given, fails here rather than
+      # in the publishing workflow.
+      - name: Third-party notices can be written
+        run: python3 scripts/third_party_notices.py --features ffi --targets-from .github/workflows/nuget-release.yml --output bindings/csharp/UNumflow/THIRD-PARTY-NOTICES
       - name: Request contract tests (reflection-based JSON disabled)
         run: dotnet test bindings/csharp/UNumflow.Tests/UNumflow.Tests.csproj
 
