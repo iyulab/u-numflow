@@ -47,6 +47,7 @@
       "summary": "The arithmetic mean of a non-empty sample (Kahan compensated summation).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/mean.input",
+        "arguments": ["data"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -96,6 +97,7 @@
       "summary": "The sample standard deviation (denominator n - 1) of two or more values.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/std_dev.input",
+        "arguments": ["data"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -145,6 +147,7 @@
       "summary": "The sample variance (denominator n - 1) of two or more values.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/variance.input",
+        "arguments": ["data"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -194,6 +197,7 @@
       "summary": "The median of a non-empty sample; an even count gives the mean of the middle two.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/median.input",
+        "arguments": ["data"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -243,6 +247,7 @@
       "summary": "Sample quantiles at each probability in [0, 1], in the order asked, by R-7 linear interpolation (Hyndman & Fan 1996; the default of R, NumPy and Excel).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/quantiles.input",
+        "arguments": ["data", "probabilities"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -292,6 +297,7 @@
       "summary": "The standard normal CDF P(Z <= x), computed from a direct erfc so the lower tail keeps relative precision.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/normal_cdf.input",
+        "arguments": ["x"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -349,6 +355,7 @@
       "summary": "The standard normal survival function P(Z > x), computed directly so upper-tail probabilities keep their significant digits.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/normal_sf.input",
+        "arguments": ["x"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -398,6 +405,7 @@
       "summary": "The Box-Cox power transform of strictly positive data at a given lambda (log at lambda 0).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/box_cox.input",
+        "arguments": ["data", "lambda"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -447,6 +455,7 @@
       "summary": "The Box-Cox lambda that maximizes the profile log-likelihood within [lambda_min, lambda_max] (golden-section search), and whether it lies on an end of that range.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/estimate_lambda.input",
+        "arguments": ["data", "lambda_min", "lambda_max"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -496,6 +505,7 @@
       "summary": "The discrete Fourier transform of a real sequence of any length, as interleaved [re, im] pairs for bins 0..=n/2 (radix-2 for powers of two, Bluestein otherwise).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/rfft.input",
+        "arguments": ["data"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -545,6 +555,7 @@
       "summary": "The standard normal quantile: the z with P(Z <= z) = p, for p strictly between 0 and 1.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/inverse_normal_cdf.input",
+        "arguments": ["p"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -594,6 +605,7 @@
       "summary": "Student's t CDF P(T <= t) for df > 0 degrees of freedom (fractional df allowed).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/t_distribution_cdf.input",
+        "arguments": ["t", "df"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -643,6 +655,7 @@
       "summary": "Student's t survival function P(T > t) for df > 0 degrees of freedom, computed directly so a small p-value keeps its significant digits (a two-sided p-value is 2 * sf(|t|)).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/t_distribution_sf.input",
+        "arguments": ["t", "df"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -692,6 +705,7 @@
       "summary": "Student's t quantile: the t with P(T <= t) = p, for p strictly between 0 and 1 and df > 0.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/t_distribution_quantile.input",
+        "arguments": ["p", "df"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -741,6 +755,7 @@
       "summary": "The F distribution CDF P(X <= x) for df1, df2 > 0 (0 for x <= 0).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/f_distribution_cdf.input",
+        "arguments": ["x", "df1", "df2"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -790,6 +805,7 @@
       "summary": "The F survival function P(X > x) for df1, df2 > 0 (1 for x <= 0), computed directly so the p-value of an F test keeps its significant digits.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/f_distribution_sf.input",
+        "arguments": ["x", "df1", "df2"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -839,6 +855,7 @@
       "summary": "The F quantile: the x with P(X <= x) = p, for p strictly between 0 and 1 and df1, df2 > 0.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/f_distribution_quantile.input",
+        "arguments": ["p", "df1", "df2"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -888,6 +905,7 @@
       "summary": "The chi-squared CDF P(X <= x) for k > 0 degrees of freedom (0 for x <= 0).",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/chi_squared_cdf.input",
+        "arguments": ["x", "k"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -937,6 +955,7 @@
       "summary": "The chi-squared survival function P(X > x) for k > 0 degrees of freedom (1 for x <= 0), computed directly so the p-value of a chi-squared test keeps its significant digits.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/chi_squared_sf.input",
+        "arguments": ["x", "k"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -986,6 +1005,7 @@
       "summary": "The chi-squared quantile: the x with P(X <= x) = p, for p strictly between 0 and 1 and k > 0.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/chi_squared_quantile.input",
+        "arguments": ["p", "k"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1035,6 +1055,7 @@
       "summary": "The mean and variance of a parametric distribution; also the way to check a specification before using it. The distribution is {kind, ...parameters}: uniform, triangular, pert, normal, lognormal, weibull, exponential, gamma, beta or chi_squared.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/distribution_moments.input",
+        "arguments": ["distribution"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1084,6 +1105,7 @@
       "summary": "P(X <= x) for a parametric distribution. The distribution is {kind, ...parameters}: uniform, triangular, pert, normal, lognormal, weibull, exponential, gamma, beta or chi_squared.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/distribution_cdf.input",
+        "arguments": ["distribution", "x"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1141,6 +1163,7 @@
       "summary": "P(X > x) for a parametric distribution, the upper tail formed directly so it keeps its significant digits where one minus the CDF is zero (a normal beyond 8 sigma). The distribution is {kind, ...parameters}: uniform, triangular, pert, normal, lognormal, weibull, exponential, gamma, beta or chi_squared.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/distribution_survival.input",
+        "arguments": ["distribution", "x"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1190,6 +1213,7 @@
       "summary": "The x with P(X <= x) = p for a parametric distribution, p strictly between 0 and 1. The distribution is {kind, ...parameters}: uniform, triangular, pert, normal, lognormal, weibull, exponential, gamma, beta or chi_squared.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/distribution_quantile.input",
+        "arguments": ["distribution", "p"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1247,6 +1271,7 @@
       "summary": "n variates of a parametric distribution, reproducible from the seed: the same (distribution, n, seed) always gives the same values. The distribution is {kind, ...parameters}: uniform, triangular, pert, normal, lognormal, weibull, exponential, gamma, beta or chi_squared.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/distribution_sample.input",
+        "arguments": ["distribution", "n", "seed"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1297,6 +1322,7 @@
       "summary": "A list of half-open [start, end] intervals in normal form: sorted, disjoint, touching pieces merged, empty ones dropped; a reversed interval is refused, not swapped.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/interval_normalize.input",
+        "arguments": ["intervals"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1346,6 +1372,7 @@
       "summary": "The total length of the union of half-open intervals; a point covered by several counts once.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/interval_measure.input",
+        "arguments": ["intervals"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1395,6 +1422,7 @@
       "summary": "The points in a or b, as intervals in normal form.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/interval_union.input",
+        "arguments": ["a", "b"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1444,6 +1472,7 @@
       "summary": "The points in both a and b, as intervals in normal form; clipping to a window is the intersection with [[from, to]].",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/interval_intersection.input",
+        "arguments": ["a", "b"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1493,6 +1522,7 @@
       "summary": "The points in a but not in b, as intervals in normal form.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/interval_difference.input",
+        "arguments": ["a", "b"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1542,6 +1572,7 @@
       "summary": "A reading in one unit expressed in another (20 Cel is 293.15 K): UCUM-style expressions over the SI units and the caller's own definitions; units of different dimensions are refused.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/unit_convert.input",
+        "arguments": ["value", "from", "to", "definitions"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1591,6 +1622,7 @@
       "summary": "An amount of change in one unit expressed in another: the offset of a scale cancels, so a rise of 20 Cel is a rise of 20 K.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/unit_convert_difference.input",
+        "arguments": ["value", "from", "to", "definitions"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
@@ -1640,6 +1672,7 @@
       "summary": "What a unit expression stands for: its dimension in SI base units (with the seven exponents), and the scale and offset that take a value to SI.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/unit_info.input",
+        "arguments": ["unit", "definitions"],
         "freshness_test": "src/wasm.rs::engine_card_tests::the_schemas_are_generated_from_the_binding_types"
       },
       "output": {
