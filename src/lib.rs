@@ -48,6 +48,8 @@ pub mod units;
 pub mod ffi;
 #[cfg(all(test, feature = "ffi"))]
 mod finite_out;
+#[cfg(feature = "ffi")]
+mod objects_only;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 

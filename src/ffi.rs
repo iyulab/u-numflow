@@ -189,7 +189,11 @@ fn error_body(r: Refusal) -> Value {
 
 /// Parses the request into `T`, refusing unknown or missing fields.
 fn parse<T: DeserializeOwned>(text: &str) -> Result<T, Failure> {
-    serde_json::from_str(text).map_err(|e| malformed("request", format!("request: {e}")))
+    let refuse = |e: serde_json::Error| malformed("request", format!("request: {e}"));
+    let mut de = serde_json::Deserializer::from_str(text);
+    let request = T::deserialize(crate::objects_only::ObjectsOnly(&mut de)).map_err(refuse)?;
+    de.end().map_err(refuse)?;
+    Ok(request)
 }
 
 // ── Requests ──────────────────────────────────────────────────────────────
@@ -577,6 +581,14 @@ mod tests {
         let body = unsafe { CStr::from_ptr(out) }.to_str().unwrap().to_owned();
         unsafe { unumflow_free_string(out) };
         (status, serde_json::from_str(&body).expect("body is JSON"))
+    }
+
+    #[test]
+    fn a_request_is_an_object() {
+        let fields_in_order = r#"[{"kind": "chi_squared", "k": 4}, 0.95]"#;
+        let (s, b) = call(unumflow_distribution_quantile, fields_in_order);
+        assert_eq!(s, ERR_PARSE, "{b}");
+        assert_eq!(b["code"], "malformed_input", "{b}");
     }
 
     #[test]

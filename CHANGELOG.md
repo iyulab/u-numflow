@@ -15,6 +15,7 @@ Maintained from 0.2.1 onward; earlier entries list release dates only (see git h
 
 ### Fixed
 
+- C ABI and .NET: a request given as an array was read as the object's fields in order; it is refused (`malformed_input`).
 - The gamma CDF and survival function at shapes of 10¹⁰ and more (the Wilson–Hilferty limit) formed `(x/a)^(1/3) − 1` as
   `cbrt(x/a) − 1`: one ulp of 1 against a quantity of 10⁻⁵, times `3 √a`, moved the score by `3·10⁻¹¹`, and platforms'
   cube roots differ by that ulp -- the tail was off by up to `1.1·10⁻⁹` of the smaller tail on Linux and macOS and
