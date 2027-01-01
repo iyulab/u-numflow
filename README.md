@@ -25,7 +25,7 @@ u-numflow provides foundational mathematical, statistical, and probabilistic bui
 | `random` | Seeded RNG, Fisher-Yates shuffle, weighted sampling, random subset selection |
 | `distributions::Sample` | Random variates from every continuous distribution — `sample(&mut rng)` and reproducible `sample_n(n, seed)`; inversion where the quantile is direct, Marsaglia–Tsang for the gamma family (Gamma, χ², Beta, PERT); uniforms from the open interval (0, 1), so no variate is infinite |
 | `collections` | Specialized data structures: Union-Find with path compression and union-by-rank; `IntervalSet` — unions of half-open intervals with union, intersection, difference, clip and a measure that counts overlapping input once |
-| `units` | Units of measure: dimensional analysis over the seven SI base quantities, UCUM-syntax unit expressions (`kW.h`, `m/s2`, `J/(kg.K)`), conversion of readings (with a scale's offset — 20 °C is 293.15 K) and of differences (without — a rise of 20 °C is a rise of 20 K); the SI built in, every other unit defined by the caller |
+| `units` | Units of measure: dimensional analysis over the seven SI base quantities, UCUM-syntax unit expressions (`kW.h`, `m/s2`, `J/(kg.K)`), conversion of readings (with a scale's offset — 20 °C is 293.15 K) and of differences (without — a rise of 20 °C is a rise of 20 K); the SI built in, every other unit defined by the caller, including units that convert into nothing else (`define_base`) |
 
 ## Design Philosophy
 
@@ -98,12 +98,18 @@ assert!((units.convert(1.0, "toe", "GJ").unwrap() - 41.868).abs() < 1e-9);
 assert!((units.convert(20.0, "Cel", "K").unwrap() - 293.15).abs() < 1e-9); // a reading
 assert_eq!(units.convert_difference(20.0, "Cel", "K").unwrap(), 20.0);    // a change
 assert!(units.convert(1.0, "m3", "kg").is_err());                         // volume is not mass
+
+// A unit that converts into nothing else: an international unit is neither an arbitrary unit nor a number
+use u_numflow::units::Prefixes;
+units.define_base("[iU]", Prefixes::Allowed).unwrap();
+assert!((units.convert(1.0, "m[iU]/mL", "[iU]/L").unwrap() - 1.0).abs() < 1e-12);
+assert!(units.convert(1.0, "[iU]/mL", "/mL").is_err());
 ```
 
 Unit expressions follow UCUM's case-sensitive syntax: an atom with an optional
 decimal prefix (`km`, `kW`, `uA` — `u` is micro), an integer exponent after it
 (`m3`, `s-2`), `.` for a product and `/` for a quotient read left to right
-(`kg/m.s` is `(kg/m)·s`), parentheses, integer factors (`1000.m`), and `{…}`
+(`kg/m.s` is `(kg/m)·s`), parentheses, integer factors (`1000.m`), powers of ten (`10*3/uL`), and `{…}`
 annotations, which have no effect (`m3{gas}`). Built in: the SI base units
 (`m`, `g`, `s`, `A`, `K`, `mol`, `cd`), the 22 derived units with special names
 (`N`, `Pa`, `J`, `W`, `Cel`, …), `min`, `h`, `d`, `L`/`l`, `t`, and the prefixes

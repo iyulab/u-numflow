@@ -9,7 +9,7 @@ use crate::distributions::{
     BetaDistribution, ChiSquared, DistributionError, Exponential, GammaDistribution, LogNormal,
     Normal, Pert, Sample, Triangular, Uniform, Weibull,
 };
-use crate::units::{Unit, UnitError, Units};
+use crate::units::{Prefixes, Unit, UnitError, Units};
 
 /// The `kind` names a [`DistributionSpec`] accepts, in declaration order.
 pub(crate) const KINDS: &[&str] = &[
@@ -554,8 +554,15 @@ fn one() -> f64 {
     1.0
 }
 
+fn yes() -> bool {
+    true
+}
+
 /// A unit the caller defines: `symbol` = `factor` × `unit` (+ `offset` SI
-/// units at its zero, for a scale such as a Fahrenheit degree).
+/// units at its zero, for a scale such as a Fahrenheit degree), or with
+/// `independent` the unit of a quantity of its own, which converts into nothing
+/// but itself and what is defined from it. Exactly one of `unit` and
+/// `independent` is given.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
@@ -564,7 +571,14 @@ pub(crate) struct UnitDefinitionSpec {
     /// The new symbol, e.g. `cal_IT`.
     pub(crate) symbol: String,
     /// What it is a multiple of, as a unit expression, e.g. `J`.
-    pub(crate) unit: String,
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub(crate) unit: Option<String>,
+    /// Whether it measures a quantity of its own, e.g. `[iU]` (default false);
+    /// then it has no `unit`, `factor` or `offset`.
+    #[serde(default)]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub(crate) independent: bool,
     /// How many `unit` one `symbol` is (default 1, `> 0`).
     #[serde(default = "one")]
     #[cfg_attr(feature = "wasm", tsify(optional))]
@@ -573,6 +587,21 @@ pub(crate) struct UnitDefinitionSpec {
     #[serde(default)]
     #[cfg_attr(feature = "wasm", tsify(optional))]
     pub(crate) offset: f64,
+    /// Whether it takes decimal prefixes (default true; a scale never does).
+    #[serde(default = "yes")]
+    #[cfg_attr(feature = "wasm", tsify(optional))]
+    pub(crate) prefixes: bool,
+}
+
+/// An independent quantity in a dimension.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
+#[cfg_attr(test, derive(schemars::JsonSchema))]
+pub(crate) struct IndependentExponent {
+    /// The symbol it was defined by.
+    pub(crate) symbol: String,
+    /// Its exponent, never 0.
+    pub(crate) exponent: i32,
 }
 
 /// What a unit expression stands for.
@@ -580,10 +609,13 @@ pub(crate) struct UnitDefinitionSpec {
 #[cfg_attr(feature = "wasm", derive(tsify::Tsify))]
 #[cfg_attr(test, derive(schemars::JsonSchema))]
 pub(crate) struct UnitInfo {
-    /// The dimension in SI base units, e.g. `kg.m2.s-2` (`1` for a pure number).
+    /// The dimension in SI base units, e.g. `kg.m2.s-2` (`1` for a pure
+    /// number), then the independent units (`m-3.[iU]`).
     pub(crate) dimension: String,
     /// Exponents of m, kg, s, A, K, mol, cd.
     pub(crate) exponents: [i32; 7],
+    /// The independent quantities the caller defined, by symbol.
+    pub(crate) independent: Vec<IndependentExponent>,
     /// Size of one unit in coherent SI units.
     pub(crate) scale: f64,
     /// SI value of the unit's zero (0 except for scales such as `Cel`).
@@ -594,7 +626,16 @@ impl From<Unit> for UnitInfo {
     fn from(u: Unit) -> Self {
         UnitInfo {
             dimension: u.dimension.to_string(),
-            exponents: u.dimension.0,
+            exponents: u.dimension.si_exponents(),
+            independent: u
+                .dimension
+                .independent()
+                .iter()
+                .map(|(symbol, exponent)| IndependentExponent {
+                    symbol: symbol.clone(),
+                    exponent: *exponent,
+                })
+                .collect(),
             scale: u.scale,
             offset: u.offset,
         }
@@ -606,31 +647,63 @@ impl From<Unit> for UnitInfo {
 pub(crate) fn units_from(definitions: &[UnitDefinitionSpec]) -> Result<Units, Refusal> {
     let mut units = Units::si();
     for (i, d) in definitions.iter().enumerate() {
-        units
-            .define(&d.symbol, d.factor, &d.unit, d.offset)
-            .map_err(|e| {
-                let at = |key: &str| Field::Path(format!("definitions[{i}].{key}"));
-                let place = match &e {
-                    UnitError::NotFinite { parameter } => at(parameter),
-                    UnitError::NonPositiveFactor { .. } => at("factor"),
-                    UnitError::DuplicateSymbol { .. } | UnitError::InvalidSymbol { .. } => {
-                        at("symbol")
-                    }
-                    _ => at("unit"),
-                };
-                let refusal = unit_refusal(e, place);
-                match refusal.code {
-                    Code::DuplicateId => Refusal {
-                        fields: refusal
-                            .fields
-                            .into_iter()
-                            .chain([("index", Field::Num(i as f64))])
-                            .collect(),
-                        ..refusal
-                    },
-                    _ => refusal,
-                }
-            })?;
+        let prefixes = if d.prefixes {
+            Prefixes::Allowed
+        } else {
+            Prefixes::Refused
+        };
+        let malformed = |key: &str, reason: &str| {
+            let path = format!("definitions[{i}].{key}");
+            Refusal {
+                code: Code::MalformedInput,
+                message: format!("{path}: {reason}"),
+                fields: vec![("parameter", Field::Path(path))],
+            }
+        };
+        let defined = match (&d.unit, d.independent) {
+            (Some(unit), false) => units.define_with(&d.symbol, d.factor, unit, d.offset, prefixes),
+            (None, true) if d.factor != 1.0 || d.offset != 0.0 => {
+                let key = if d.factor != 1.0 { "factor" } else { "offset" };
+                return Err(malformed(
+                    key,
+                    "an independent unit is a multiple of nothing",
+                ));
+            }
+            (None, true) => units.define_base(&d.symbol, prefixes),
+            (Some(_), true) => {
+                return Err(malformed(
+                    "unit",
+                    "an independent unit is a multiple of nothing",
+                ))
+            }
+            (None, false) => {
+                return Err(malformed(
+                    "unit",
+                    "what it is a multiple of is missing (or independent: true)",
+                ))
+            }
+        };
+        defined.map_err(|e| {
+            let at = |key: &str| Field::Path(format!("definitions[{i}].{key}"));
+            let place = match &e {
+                UnitError::NotFinite { parameter } => at(parameter),
+                UnitError::NonPositiveFactor { .. } => at("factor"),
+                UnitError::DuplicateSymbol { .. } | UnitError::InvalidSymbol { .. } => at("symbol"),
+                _ => at("unit"),
+            };
+            let refusal = unit_refusal(e, place);
+            match refusal.code {
+                Code::DuplicateId => Refusal {
+                    fields: refusal
+                        .fields
+                        .into_iter()
+                        .chain([("index", Field::Num(i as f64))])
+                        .collect(),
+                    ..refusal
+                },
+                _ => refusal,
+            }
+        })?;
     }
     Ok(units)
 }

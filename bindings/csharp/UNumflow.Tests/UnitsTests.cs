@@ -39,6 +39,18 @@ public class UnitsTests
     }
 
     [Fact]
+    public void An_independent_unit_converts_into_nothing_else()
+    {
+        var units = new Units([UnitDefinition.Independent("[iU]"), UnitDefinition.Independent("[arb'U]", prefixes: false), new("%", "1", 0.01, Prefixes: false)]);
+        Assert.Equal(1e-3, units.Convert(1, "m[iU]/mL", "[iU]/mL"), 12);
+        Assert.Equal("dimension_mismatch", Assert.Throws<NumflowException>(() => units.Convert(1, "[iU]", "[arb'U]")).ErrorCode);
+        Assert.Equal("dimension_mismatch", Assert.Throws<NumflowException>(() => units.Convert(1, "[iU]/mL", "/mL")).ErrorCode);
+        Assert.Equal("unknown_unit", Assert.Throws<NumflowException>(() => units.Info("k%")).ErrorCode);
+        Assert.Equal([new IndependentExponent("[iU]", 1)], units.Info("[iU]/L").Independent);
+        Assert.Equal(1, units.Convert(1, "10*3/uL", "10*9/L"), 12);
+    }
+
+    [Fact]
     public void A_definition_is_refused_at_its_place()
     {
         var units = new Units([new UnitDefinition("x", "m", Factor: 0)]);

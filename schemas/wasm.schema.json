@@ -253,6 +253,25 @@
         }
       ]
     },
+    "IndependentExponent": {
+      "description": "An independent quantity in a dimension.",
+      "properties": {
+        "exponent": {
+          "description": "Its exponent, never 0.",
+          "format": "int32",
+          "type": "integer"
+        },
+        "symbol": {
+          "description": "The symbol it was defined by.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "exponent"
+      ],
+      "type": "object"
+    },
     "LambdaEstimateDto": {
       "description": "Output of [`estimate_lambda`]: `{ lambda, at_bound }`.",
       "properties": {
@@ -290,7 +309,7 @@
     },
     "UnitDefinitionSpec": {
       "additionalProperties": false,
-      "description": "A unit the caller defines: `symbol` = `factor` × `unit` (+ `offset` SI\nunits at its zero, for a scale such as a Fahrenheit degree).",
+      "description": "A unit the caller defines: `symbol` = `factor` × `unit` (+ `offset` SI\nunits at its zero, for a scale such as a Fahrenheit degree), or with\n`independent` the unit of a quantity of its own, which converts into nothing\nbut itself and what is defined from it. Exactly one of `unit` and\n`independent` is given.",
       "properties": {
         "factor": {
           "default": 1.0,
@@ -298,24 +317,37 @@
           "format": "double",
           "type": "number"
         },
+        "independent": {
+          "default": false,
+          "description": "Whether it measures a quantity of its own, e.g. `[iU]` (default false);\nthen it has no `unit`, `factor` or `offset`.",
+          "type": "boolean"
+        },
         "offset": {
           "default": 0.0,
           "description": "SI value at the symbol's zero (default 0).",
           "format": "double",
           "type": "number"
         },
+        "prefixes": {
+          "default": true,
+          "description": "Whether it takes decimal prefixes (default true; a scale never does).",
+          "type": "boolean"
+        },
         "symbol": {
           "description": "The new symbol, e.g. `cal_IT`.",
           "type": "string"
         },
         "unit": {
+          "default": null,
           "description": "What it is a multiple of, as a unit expression, e.g. `J`.",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
-        "symbol",
-        "unit"
+        "symbol"
       ],
       "type": "object"
     },
@@ -323,7 +355,7 @@
       "description": "What a unit expression stands for.",
       "properties": {
         "dimension": {
-          "description": "The dimension in SI base units, e.g. `kg.m2.s-2` (`1` for a pure number).",
+          "description": "The dimension in SI base units, e.g. `kg.m2.s-2` (`1` for a pure\nnumber), then the independent units (`m-3.[iU]`).",
           "type": "string"
         },
         "exponents": {
@@ -334,6 +366,13 @@
           },
           "maxItems": 7,
           "minItems": 7,
+          "type": "array"
+        },
+        "independent": {
+          "description": "The independent quantities the caller defined, by symbol.",
+          "items": {
+            "$ref": "#/$defs/IndependentExponent"
+          },
           "type": "array"
         },
         "offset": {
@@ -350,6 +389,7 @@
       "required": [
         "dimension",
         "exponents",
+        "independent",
         "scale",
         "offset"
       ],

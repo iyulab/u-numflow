@@ -794,7 +794,49 @@ mod tests {
             unumflow_unit_convert,
             r#"{"value": 1, "from": "m", "to": "m", "definitions": [{"symbol": "x"}]}"#,
         );
-        assert_eq!((s, &b["code"]), (ERR_PARSE, &json!("malformed_input")));
+        assert_eq!(
+            (s, &b["code"], &b["parameter"]),
+            (
+                ERR_REFUSED,
+                &json!("malformed_input"),
+                &json!("definitions[0].unit")
+            )
+        );
+        for (given, place) in [
+            (r#""unit": "m""#, "unit"),
+            (r#""factor": 2"#, "factor"),
+            (r#""offset": 2"#, "offset"),
+        ] {
+            let (_, b) = call(
+                unumflow_unit_info,
+                &format!(
+                    r#"{{"unit": "m", "definitions": [{{"symbol": "x", "independent": true, {given}}}]}}"#
+                ),
+            );
+            assert_eq!(
+                (&b["code"], &b["parameter"]),
+                (
+                    &json!("malformed_input"),
+                    &json!(format!("definitions[0].{place}"))
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn an_independent_unit_is_told_by_its_symbol() {
+        let (s, b) = call(
+            unumflow_unit_info,
+            r#"{"unit": "m[iU]/L", "definitions": [{"symbol": "[iU]", "independent": true}]}"#,
+        );
+        assert_eq!(
+            (s, &b["dimension"], &b["independent"]),
+            (
+                0,
+                &json!("m-3.[iU]"),
+                &json!([{ "symbol": "[iU]", "exponent": 1 }])
+            )
+        );
     }
 
     #[test]

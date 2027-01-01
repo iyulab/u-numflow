@@ -410,7 +410,7 @@ fn si_conversions_follow_from_the_definitions() {
     // the dimension of the newton is length x mass / time^2
     assert_eq!(
         units.parse("N").unwrap().dimension,
-        Dimension([1, 1, -2, 0, 0, 0, 0])
+        Dimension::si([1, 1, -2, 0, 0, 0, 0])
     );
     assert_eq!(
         units.parse("kN").unwrap().dimension,
