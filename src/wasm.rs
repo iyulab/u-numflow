@@ -841,8 +841,9 @@ pub fn interval_difference(
 // ── Units ─────────────────────────────────────────────────────────────────
 
 /// A `definitions` argument, read as sent: each element is refused at its own
-/// path (`definitions[2]`, `definitions[2].factor`).
+/// place (`definitions[2]`).
 fn read_definitions(value: Option<JsValue>) -> Result<Vec<UnitDefinitionSpec>, Refusal> {
+    use serde::Deserialize;
     use wasm_bindgen::JsCast;
     let Some(value) = value.filter(|v| !v.is_null() && !v.is_undefined()) else {
         return Ok(Vec::new());
@@ -868,14 +869,17 @@ fn read_definitions(value: Option<JsValue>) -> Result<Vec<UnitDefinitionSpec>, R
                     fields: vec![("parameter", Field::Path(at))],
                 });
             }
-            serde_wasm_bindgen::from_value(item).map_err(|e| {
-                let text = e.to_string();
-                Refusal {
-                    code: Code::MalformedInput,
-                    message: format!("{path}: {}", text.trim_start_matches("Error: ")),
-                    fields: vec![("parameter", Field::Path(path))],
-                }
-            })
+            let refuse = |text: String| Refusal {
+                code: Code::MalformedInput,
+                message: format!("{path}: {}", text.trim_start_matches("Error: ")),
+                fields: vec![("parameter", Field::Path(path.clone()))],
+            };
+            // serde-wasm-bindgen asks a JS object for a struct's declared fields only, so
+            // `deny_unknown_fields` never sees another one. From a JSON value it does.
+            let json: serde_json::Value =
+                serde_wasm_bindgen::from_value(item).map_err(|e| refuse(e.to_string()))?;
+            UnitDefinitionSpec::deserialize(crate::objects_only::ObjectsOnly(json))
+                .map_err(|e| refuse(e.to_string()))
         })
         .collect()
 }

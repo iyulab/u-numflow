@@ -25,7 +25,7 @@ include = [
 crate-type = ["cdylib", "rlib"]
 
 [features]
-wasm = ["dep:wasm-bindgen", "dep:js-sys", "dep:serde", "dep:serde-wasm-bindgen", "dep:tsify"]
+wasm = ["dep:wasm-bindgen", "dep:js-sys", "dep:serde", "dep:serde-wasm-bindgen", "dep:serde_json", "dep:tsify"]
 # C ABI (JSON in, JSON out) for the .NET binding in bindings/csharp.
 ffi = ["dep:serde", "dep:serde_json", "dep:libc"]
 
