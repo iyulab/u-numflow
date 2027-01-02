@@ -8,14 +8,14 @@ Maintained from 0.2.1 onward; earlier entries list release dates only (see git h
 
 ## [Unreleased]
 
-### Breaking
+### Changed
 
-- `units::Dimension` is no longer `Dimension([i32; 7])`: besides the SI exponents it holds those of the independent
+- **Breaking**: `units::Dimension` is no longer `Dimension([i32; 7])`: besides the SI exponents it holds those of the independent
   quantities below, so it and `Unit` are `Clone` and not `Copy`, and its field is private. Write `Dimension::si([…])` for
   `Dimension([…])` and `si_exponents()` for `.0`.
-- C ABI: a unit definition without `unit` is refused at `definitions[i].unit` with the status of a refusal, and no longer
+- **Breaking**: C ABI: a unit definition without `unit` is refused at `definitions[i].unit` with the status of a refusal, and no longer
   with that of an unreadable request; the code is still `malformed_input`.
-- .NET `UnitInfo` has a new positional member `Independent`, after `Exponents`, and `UnitDefinition.Unit` may be `null`.
+- **Breaking**: .NET `UnitInfo` has a new positional member `Independent`, after `Exponents`, and `UnitDefinition.Unit` may be `null`.
 
 ### Added
 
