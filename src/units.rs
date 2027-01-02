@@ -2,7 +2,8 @@
 //! same dimension.
 //!
 //! A unit is a point in the space of physical dimensions — integer powers of
-//! the seven SI base quantities — together with an affine map to the coherent
+//! the seven SI base quantities and of whatever independent quantities the
+//! caller declares — together with an affine map to the coherent
 //! SI unit of that dimension: `value_in_si = value · scale + offset`. Most
 //! units have offset 0 (a kilowatt hour is 3.6 × 10⁶ J); a temperature scale
 //! such as the degree Celsius has an offset (0 °C = 273.15 K).
@@ -29,6 +30,8 @@
 //!   (`/s`);
 //! - parentheses (`J/(kg.K)`), positive integers as factors (`1000.m`), `1`
 //!   for unity;
+//! - powers of ten written `10*n` or `10^n` (`10*3/uL`, `10*-9`), `10*` alone
+//!   being 10;
 //! - annotations in braces (`m3{gas}`), which UCUM defines to have no effect
 //!   on the unit and which are read as such.
 //!
@@ -52,6 +55,15 @@
 //! units — is defined by the caller with [`Units::define`], so this crate
 //! never chooses between same-named units of different size (the 15 °C,
 //! international and thermochemical calories differ by up to 0.07 %).
+//!
+//! # Units that convert into nothing else
+//!
+//! An international unit of one substance is not an arbitrary unit of another,
+//! nor is either a pure number, though no SI dimension tells them apart.
+//! [`Units::define_base`] declares such a unit with a dimension of its own:
+//! `m[iU]/L` converts to `[iU]/mL`, and to `[arb'U]/mL` or `/mL` it is a
+//! [`UnitError::DimensionMismatch`]. The same serves pieces, lots and
+//! currencies — anything whose amounts must not be mixed.
 //!
 //! # Example
 //!
@@ -80,30 +92,70 @@ pub const BASE_SYMBOLS: [&str; 7] = ["m", "kg", "s", "A", "K", "mol", "cd"];
 
 /// Integer exponents of the seven SI base quantities — length, mass, time,
 /// electric current, thermodynamic temperature, amount of substance,
-/// luminous intensity, in that order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct Dimension(pub [i32; 7]);
+/// luminous intensity, in that order — and of the independent quantities
+/// declared with [`Units::define_base`], each known by its symbol.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct Dimension {
+    si: [i32; 7],
+    /// Sorted by symbol, without zero exponents: equal dimensions are equal.
+    independent: Vec<(String, i32)>,
+}
 
 impl Dimension {
     /// The dimension of a pure number.
-    pub const NONE: Dimension = Dimension([0; 7]);
+    pub const NONE: Dimension = Dimension::si([0; 7]);
+
+    /// The dimension with these exponents of the SI base quantities, in the
+    /// order of [`BASE_SYMBOLS`].
+    pub const fn si(exponents: [i32; 7]) -> Self {
+        Dimension {
+            si: exponents,
+            independent: Vec::new(),
+        }
+    }
+
+    /// The exponents of the SI base quantities, in the order of
+    /// [`BASE_SYMBOLS`].
+    pub fn si_exponents(&self) -> [i32; 7] {
+        self.si
+    }
+
+    /// The symbols of the independent quantities it involves with their
+    /// exponents (none of them 0), sorted by symbol.
+    pub fn independent(&self) -> &[(String, i32)] {
+        &self.independent
+    }
 
     fn base(index: usize) -> Self {
         let mut e = [0; 7];
         e[index] = 1;
-        Dimension(e)
+        Dimension::si(e)
     }
 
-    fn times(self, other: Self) -> Self {
-        let mut e = self.0;
-        for (a, b) in e.iter_mut().zip(other.0) {
+    fn times(mut self, other: Self) -> Self {
+        for (a, b) in self.si.iter_mut().zip(other.si) {
             *a += b;
         }
-        Dimension(e)
+        for (symbol, exponent) in other.independent {
+            match self
+                .independent
+                .binary_search_by(|(s, _)| s.as_str().cmp(&symbol))
+            {
+                Ok(at) => self.independent[at].1 += exponent,
+                Err(at) => self.independent.insert(at, (symbol, exponent)),
+            }
+        }
+        self.independent.retain(|(_, e)| *e != 0);
+        self
     }
 
-    fn pow(self, n: i32) -> Self {
-        Dimension(self.0.map(|e| e * n))
+    fn pow(mut self, n: i32) -> Self {
+        self.si = self.si.map(|e| e * n);
+        for (_, e) in &mut self.independent {
+            *e *= n;
+        }
+        self.independent.retain(|(_, e)| *e != 0);
+        self
     }
 
     /// Whether this is the dimension of a pure number.
@@ -113,17 +165,19 @@ impl Dimension {
 }
 
 /// Written as a product of SI base units in UCUM syntax, e.g. `kg.m2.s-2`
-/// (or `1` for a pure number).
+/// (or `1` for a pure number), the independent units after them (`m-3.[iU]`).
 impl fmt::Display for Dimension {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         // Mass first reads as engineers write it: kg.m2.s-2.
         const ORDER: [usize; 7] = [1, 0, 2, 3, 4, 5, 6];
         let parts: Vec<String> = ORDER
             .iter()
-            .filter(|&&i| self.0[i] != 0)
-            .map(|&i| match self.0[i] {
-                1 => BASE_SYMBOLS[i].to_string(),
-                e => format!("{}{e}", BASE_SYMBOLS[i]),
+            .map(|&i| (BASE_SYMBOLS[i], self.si[i]))
+            .chain(self.independent.iter().map(|(s, e)| (s.as_str(), *e)))
+            .filter(|&(_, e)| e != 0)
+            .map(|(symbol, e)| match e {
+                1 => symbol.to_string(),
+                e => format!("{symbol}{e}"),
             })
             .collect();
         if parts.is_empty() {
@@ -136,7 +190,7 @@ impl fmt::Display for Dimension {
 
 /// A unit: its dimension and the affine map to the coherent SI unit of that
 /// dimension, `value_in_si = value · scale + offset`.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Unit {
     /// The physical dimension.
     pub dimension: Dimension,
@@ -178,8 +232,8 @@ impl Unit {
         }
         if self.dimension != to.dimension {
             return Err(UnitError::DimensionMismatch {
-                from: self.dimension,
-                to: to.dimension,
+                from: self.dimension.clone(),
+                to: to.dimension.clone(),
             });
         }
         Ok(())
@@ -322,8 +376,18 @@ const PREFIXES: [(&str, i32); 25] = [
     ("μ", -6),
 ];
 
+/// Whether a unit the caller defines takes decimal prefixes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Prefixes {
+    /// `kcal_IT`, `m[iU]`.
+    #[default]
+    Allowed,
+    /// A prefix on it is an unknown symbol, as on `h` and `d`: no `k%`.
+    Refused,
+}
+
 /// A known atom: the unit it stands for, and whether a prefix may go on it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 struct Atom {
     unit: Unit,
     prefixable: bool,
@@ -349,7 +413,7 @@ impl Units {
         let mut put = |symbol: &str, unit: Unit, prefixable: bool| {
             atoms.insert(symbol.to_string(), Atom { unit, prefixable });
         };
-        let d = |e: [i32; 7]| Dimension(e);
+        let d = Dimension::si;
         let coherent = |e: [i32; 7]| Unit {
             dimension: d(e),
             scale: 1.0,
@@ -470,7 +534,8 @@ impl Units {
     /// `define("degF", 5.0 / 9.0, "K", 459.67 * 5.0 / 9.0)`.
     ///
     /// `expression` may use the built-in units and every symbol defined
-    /// before. A defined unit takes decimal prefixes unless it has an offset.
+    /// before. A defined unit takes decimal prefixes unless it has an offset;
+    /// [`Units::define_with`] defines one that takes none.
     /// A symbol that reads as a prefix on an atom (`ft`, the femtotonne) is
     /// free to define: atoms are read before prefixes, so the definition wins.
     ///
@@ -488,6 +553,76 @@ impl Units {
         expression: &str,
         offset: f64,
     ) -> Result<(), UnitError> {
+        self.define_with(symbol, factor, expression, offset, Prefixes::Allowed)
+    }
+
+    /// [`Units::define`], saying whether the unit takes decimal prefixes:
+    /// `define_with("%", 1e-2, "1", 0.0, Prefixes::Refused)` leaves `k%`
+    /// unknown.
+    ///
+    /// # Errors
+    /// As [`Units::define`].
+    pub fn define_with(
+        &mut self,
+        symbol: &str,
+        factor: f64,
+        expression: &str,
+        offset: f64,
+        prefixes: Prefixes,
+    ) -> Result<(), UnitError> {
+        self.check_symbol(symbol)?;
+        if !factor.is_finite() {
+            return Err(UnitError::NotFinite {
+                parameter: "factor",
+            });
+        }
+        if factor <= 0.0 {
+            return Err(UnitError::NonPositiveFactor { got: factor });
+        }
+        if !offset.is_finite() {
+            return Err(UnitError::NotFinite {
+                parameter: "offset",
+            });
+        }
+        let base = self.parse(expression)?;
+        let unit = Unit {
+            dimension: base.dimension,
+            scale: factor * base.scale,
+            offset: base.offset + offset,
+        };
+        let prefixable = unit.offset == 0.0 && prefixes == Prefixes::Allowed;
+        self.atoms
+            .insert(symbol.to_string(), Atom { unit, prefixable });
+        Ok(())
+    }
+
+    /// Defines `symbol` as the unit of a quantity of its own, which converts
+    /// into nothing but itself and what is defined from it:
+    /// `define_base("[iU]", Prefixes::Allowed)` makes `m[iU]/L` an amount
+    /// `[iU]/mL` also measures, and `/mL` does not.
+    ///
+    /// Two sets of units that declare the same symbol mean the same quantity.
+    ///
+    /// # Errors
+    /// [`UnitError::InvalidSymbol`] and [`UnitError::DuplicateSymbol`], as
+    /// [`Units::define`].
+    pub fn define_base(&mut self, symbol: &str, prefixes: Prefixes) -> Result<(), UnitError> {
+        self.check_symbol(symbol)?;
+        let unit = Unit {
+            dimension: Dimension {
+                si: [0; 7],
+                independent: vec![(symbol.to_string(), 1)],
+            },
+            ..Unit::ONE
+        };
+        let prefixable = prefixes == Prefixes::Allowed;
+        self.atoms
+            .insert(symbol.to_string(), Atom { unit, prefixable });
+        Ok(())
+    }
+
+    /// Whether `symbol` may become an atom.
+    fn check_symbol(&self, symbol: &str) -> Result<(), UnitError> {
         let invalid = |reason: &str| UnitError::InvalidSymbol {
             symbol: symbol.to_string(),
             reason: reason.to_string(),
@@ -511,32 +646,6 @@ impl Units {
                 symbol: symbol.to_string(),
             });
         }
-        if !factor.is_finite() {
-            return Err(UnitError::NotFinite {
-                parameter: "factor",
-            });
-        }
-        if factor <= 0.0 {
-            return Err(UnitError::NonPositiveFactor { got: factor });
-        }
-        if !offset.is_finite() {
-            return Err(UnitError::NotFinite {
-                parameter: "offset",
-            });
-        }
-        let base = self.parse(expression)?;
-        let unit = Unit {
-            dimension: base.dimension,
-            scale: factor * base.scale,
-            offset: base.offset + offset,
-        };
-        self.atoms.insert(
-            symbol.to_string(),
-            Atom {
-                unit,
-                prefixable: unit.offset == 0.0,
-            },
-        );
         Ok(())
     }
 
@@ -587,7 +696,7 @@ impl Units {
     /// The atom `token` names, alone or after a prefix; `None` if neither.
     fn atom<'t>(&self, token: &'t str) -> Option<(Unit, Option<&'t str>)> {
         if let Some(a) = self.atoms.get(token) {
-            return Some((a.unit, None));
+            return Some((a.unit.clone(), None));
         }
         PREFIXES.iter().find_map(|&(prefix, exp)| {
             let rest = token.strip_prefix(prefix)?;
@@ -597,7 +706,7 @@ impl Units {
             }
             Some((
                 Unit {
-                    dimension: a.unit.dimension,
+                    dimension: a.unit.dimension.clone(),
                     scale: a.unit.scale * 10f64.powi(exp),
                     offset: a.unit.offset,
                 },
@@ -730,7 +839,37 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// token := integer | atom exponent? — the whole token is tried as an
+    /// The power of ten `token` writes as `10*n` or `10^n`; `None` if it does
+    /// not start so.
+    fn power_of_ten(&self, token: &str) -> Result<Option<Unit>, UnitError> {
+        let Some(n) = token
+            .strip_prefix("10*")
+            .or_else(|| token.strip_prefix("10^"))
+        else {
+            return Ok(None);
+        };
+        let n = match n {
+            "" => 1,
+            _ => n
+                .parse()
+                .ok()
+                .filter(|n: &i32| n.unsigned_abs() <= 64)
+                .ok_or_else(|| {
+                    self.malformed(format!(
+                        "\"{token}\" needs an integer exponent of at most 64"
+                    ))
+                })?,
+        };
+        Ok(Some(Unit {
+            // the decimal nearest to it, which a product of tens may miss
+            scale: format!("1e{n}")
+                .parse()
+                .expect("a power of ten is a number"),
+            ..Unit::ONE
+        }))
+    }
+
+    /// token := integer | '10*' exponent? | atom exponent? — the whole token is tried as an
     /// atom before a trailing exponent is split off.
     fn token(&self, token: &str) -> Result<(Unit, OffsetUse), UnitError> {
         if token.bytes().all(|b| b.is_ascii_digit()) {
@@ -747,6 +886,9 @@ impl Parser<'_> {
                 },
                 OffsetUse::None,
             ));
+        }
+        if let Some(unit) = self.power_of_ten(token)? {
+            return Ok((unit, OffsetUse::None));
         }
         if let Some(found) = self.lookup(token) {
             return Ok(found);
@@ -853,8 +995,8 @@ mod tests {
         assert_eq!(
             energy().convert(1.0, "m3", "kg"),
             Err(UnitError::DimensionMismatch {
-                from: Dimension([3, 0, 0, 0, 0, 0, 0]),
-                to: Dimension([0, 1, 0, 0, 0, 0, 0]),
+                from: Dimension::si([3, 0, 0, 0, 0, 0, 0]),
+                to: Dimension::si([0, 1, 0, 0, 0, 0, 0]),
             })
         );
     }
@@ -871,11 +1013,11 @@ mod tests {
         // kg/m.s = (kg/m)·s, as UCUM reads it.
         assert_eq!(
             u.parse("kg/m.s").unwrap().dimension,
-            Dimension([-1, 1, 1, 0, 0, 0, 0])
+            Dimension::si([-1, 1, 1, 0, 0, 0, 0])
         );
         assert_eq!(
             u.parse("kg/(m.s)").unwrap().dimension,
-            Dimension([-1, 1, -1, 0, 0, 0, 0])
+            Dimension::si([-1, 1, -1, 0, 0, 0, 0])
         );
         assert_eq!(
             u.parse("/s").unwrap().dimension,
@@ -900,6 +1042,106 @@ mod tests {
         assert!(close(u.convert(1.0, "1000.m", "km").unwrap(), 1.0));
         assert!(u.parse("1").unwrap().dimension.is_none());
         assert!(close(u.convert(1.0, "rad", "1").unwrap(), 1.0));
+    }
+
+    #[test]
+    fn powers_of_ten_are_numbers() {
+        let u = Units::si();
+        for (a, b, factor) in [
+            ("10*3/uL", "10*9/L", 1.0),
+            ("10^3/uL", "/L", 1e9),
+            ("10*-6.m", "um", 1.0),
+            ("10*+2.m", "hm", 1.0),
+            ("10*", "1", 10.0),
+            ("10*6/m3", "/mL", 1.0),
+        ] {
+            assert!(close(u.convert(1.0, a, b).unwrap(), factor), "{a} -> {b}");
+        }
+        assert_eq!(u.parse("10*23").unwrap().scale, 1e23);
+        for bad in ["10*x", "10*99", "10^-", "10*3m"] {
+            assert!(
+                matches!(u.parse(bad), Err(UnitError::Malformed { .. })),
+                "{bad}"
+            );
+        }
+        // another number is no base of a power
+        assert!(u.parse("2*3").is_err());
+    }
+
+    // ── units of their own ──
+
+    fn laboratory() -> Units {
+        let mut u = Units::si();
+        u.define_base("[iU]", Prefixes::Allowed).unwrap();
+        u.define_base("[arb'U]", Prefixes::Refused).unwrap();
+        u.define("[IU]", 1.0, "[iU]", 0.0).unwrap();
+        u.define_with("%", 1e-2, "1", 0.0, Prefixes::Refused)
+            .unwrap();
+        u
+    }
+
+    #[test]
+    fn an_independent_unit_converts_into_itself_and_what_is_defined_from_it() {
+        let u = laboratory();
+        assert!(close(u.convert(5.0, "m[iU]/L", "[iU]/mL").unwrap(), 5e-6));
+        assert!(close(u.convert(1.0, "k[IU]/L", "[iU]/mL").unwrap(), 1.0));
+        // it cancels, and is raised to powers, like any other
+        assert!(u.parse("[iU]/[IU]").unwrap().dimension.is_none());
+        assert!(u.parse("[iU]0").unwrap().dimension.is_none());
+        assert_eq!(
+            u.parse("[iU]2/([arb'U].m3)").unwrap().dimension.to_string(),
+            "m-3.[arb'U]-1.[iU]2"
+        );
+        assert_eq!(
+            u.parse("[iU].[arb'U]").unwrap().dimension,
+            u.parse("[arb'U].[iU]").unwrap().dimension
+        );
+    }
+
+    #[test]
+    fn an_independent_unit_is_neither_another_nor_a_number() {
+        let u = laboratory();
+        for to in ["[arb'U]/mL", "/mL", "g/mL", "[iU]"] {
+            assert!(
+                matches!(
+                    u.convert(1.0, "[iU]/mL", to),
+                    Err(UnitError::DimensionMismatch { .. })
+                ),
+                "{to}"
+            );
+        }
+        let dimension = u.parse("[iU]/s").unwrap().dimension;
+        assert_eq!(dimension.si_exponents(), [0, 0, -1, 0, 0, 0, 0]);
+        assert_eq!(dimension.independent(), [("[iU]".to_string(), 1)]);
+    }
+
+    #[test]
+    fn a_unit_may_refuse_prefixes() {
+        let u = laboratory();
+        for e in ["k%", "m[arb'U]"] {
+            assert!(
+                matches!(u.parse(e), Err(UnitError::UnknownSymbol { .. })),
+                "{e}"
+            );
+        }
+        assert!(close(u.convert(250.0, "%", "1").unwrap(), 2.5));
+    }
+
+    #[test]
+    fn a_base_symbol_is_checked_like_any_other() {
+        let mut u = laboratory();
+        assert_eq!(
+            u.define_base("[iU]", Prefixes::Allowed),
+            Err(UnitError::DuplicateSymbol {
+                symbol: "[iU]".into()
+            })
+        );
+        for bad in ["", "2x", "a/b"] {
+            assert!(matches!(
+                u.define_base(bad, Prefixes::Allowed),
+                Err(UnitError::InvalidSymbol { .. })
+            ));
+        }
     }
 
     #[test]

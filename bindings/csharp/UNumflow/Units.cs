@@ -7,22 +7,39 @@ namespace UNumflow;
 /// <summary>
 /// A unit the caller adds to the SI: <paramref name="Symbol"/> = <paramref name="Factor"/> ×
 /// <paramref name="Unit"/>, plus <paramref name="Offset"/> SI units at its zero for a scale such
-/// as a Fahrenheit degree.
+/// as a Fahrenheit degree. <see cref="Independent"/> makes one of a quantity of its own.
 /// </summary>
 /// <param name="Symbol">The new symbol, e.g. <c>cal_IT</c>.</param>
 /// <param name="Unit">What it is a multiple of, as a unit expression, e.g. <c>J</c>. It may use
-/// the SI and the definitions listed before it.</param>
+/// the SI and the definitions listed before it. <c>null</c> for a unit of a quantity of its own.</param>
 /// <param name="Factor">How many <paramref name="Unit"/> one <paramref name="Symbol"/> is (&gt; 0).</param>
 /// <param name="Offset">SI value at the symbol's zero (0 except for a scale).</param>
-public sealed record UnitDefinition(string Symbol, string Unit, double Factor = 1, double Offset = 0);
+/// <param name="Prefixes">Whether it takes decimal prefixes (a scale never does).</param>
+public sealed record UnitDefinition(string Symbol, string? Unit, double Factor = 1, double Offset = 0, bool Prefixes = true)
+{
+    /// <summary>
+    /// The unit of a quantity of its own, which converts into nothing but itself and what is
+    /// defined from it: with <c>[iU]</c> so defined, <c>m[iU]/L</c> converts to <c>[iU]/mL</c> and
+    /// not to <c>/mL</c>.
+    /// </summary>
+    /// <param name="symbol">The new symbol, e.g. <c>[iU]</c>.</param>
+    /// <param name="prefixes">Whether it takes decimal prefixes.</param>
+    public static UnitDefinition Independent(string symbol, bool prefixes = true) => new(symbol, null, Prefixes: prefixes);
+}
+
+/// <summary>An independent quantity in a dimension.</summary>
+/// <param name="Symbol">The symbol it was defined by.</param>
+/// <param name="Exponent">Its exponent, never 0.</param>
+public sealed record IndependentExponent(string Symbol, int Exponent);
 
 /// <summary>What a unit expression stands for: <c>value_in_si = value · Scale + Offset</c>.</summary>
 /// <param name="Dimension">The dimension in SI base units, e.g. <c>kg.m2.s-2</c> (<c>1</c> for a
-/// pure number). Two units convert into each other exactly when their dimensions are equal.</param>
+/// pure number), then the independent units (<c>m-3.[iU]</c>). Two units convert into each other exactly when their dimensions are equal.</param>
 /// <param name="Exponents">Exponents of m, kg, s, A, K, mol, cd.</param>
+/// <param name="Independent">The independent quantities the definitions declare, by symbol.</param>
 /// <param name="Scale">Size of one unit in coherent SI units.</param>
 /// <param name="Offset">SI value of the unit's zero (0 except for scales such as <c>Cel</c>).</param>
-public sealed record UnitInfo(string Dimension, IReadOnlyList<int> Exponents, double Scale, double Offset);
+public sealed record UnitInfo(string Dimension, IReadOnlyList<int> Exponents, IReadOnlyList<IndependentExponent> Independent, double Scale, double Offset);
 
 /// <summary>
 /// Conversion between units of the same dimension. Units are UCUM expressions — <c>kW.h</c>,
@@ -107,6 +124,8 @@ public sealed class Units
             {
                 ["symbol"] = d.Symbol,
                 ["unit"] = d.Unit,
+                ["independent"] = d.Unit is null,
+                ["prefixes"] = d.Prefixes,
                 ["factor"] = Engine.Finite($"definitions[{i}].factor", d.Factor),
                 ["offset"] = Engine.Finite($"definitions[{i}].offset", d.Offset),
             });

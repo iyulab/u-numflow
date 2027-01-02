@@ -407,7 +407,9 @@
           "items": {
             "properties": {
               "factor": {},
+              "independent": {},
               "offset": {},
+              "prefixes": {},
               "symbol": {},
               "unit": {}
             }
@@ -424,7 +426,9 @@
           "items": {
             "properties": {
               "factor": {},
+              "independent": {},
               "offset": {},
+              "prefixes": {},
               "symbol": {},
               "unit": {}
             }
@@ -441,7 +445,9 @@
           "items": {
             "properties": {
               "factor": {},
+              "independent": {},
               "offset": {},
+              "prefixes": {},
               "symbol": {},
               "unit": {}
             }

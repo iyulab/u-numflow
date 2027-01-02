@@ -8,7 +8,25 @@ Maintained from 0.2.1 onward; earlier entries list release dates only (see git h
 
 ## [Unreleased]
 
+### Breaking
+
+- `units::Dimension` is no longer `Dimension([i32; 7])`: besides the SI exponents it holds those of the independent
+  quantities below, so it and `Unit` are `Clone` and not `Copy`, and its field is private. Write `Dimension::si([…])` for
+  `Dimension([…])` and `si_exponents()` for `.0`.
+- C ABI: a unit definition without `unit` is refused at `definitions[i].unit` with the status of a refusal, and no longer
+  with that of an unreadable request; the code is still `malformed_input`.
+- .NET `UnitInfo` has a new positional member `Independent`, after `Exponents`, and `UnitDefinition.Unit` may be `null`.
+
 ### Added
+
+- `Units::define_base(symbol, prefixes)`: the unit of a quantity of its own, which converts into nothing but itself and what
+  is defined from it. A unit that no SI dimension tells from a number (`[iU]`, `[arb'U]`, a piece, a currency) could only be
+  defined as a multiple of `1`, and then converted 1 : 1 into every other such unit and into a pure number. WASM and C ABI:
+  `{ symbol: "[iU]", independent: true }`; .NET: `UnitDefinition.Independent("[iU]")`; `unit_info` lists them in
+  `independent`.
+- Unit expressions read powers of ten as UCUM writes them, `10*n` and `10^n` (`10*3/uL`, `10*-9`).
+- `Units::define_with(…, Prefixes::Refused)`: a unit that takes no decimal prefix, like the built-in `h` and `d`, so that
+  `k%` is an unknown symbol. WASM and C ABI: `prefixes: false`; .NET: `UnitDefinition(…, Prefixes: false)`.
 
 - The NuGet and npm packages carry `LICENSE` and `THIRD-PARTY-NOTICES`: the crates compiled into the native libraries
   and the WebAssembly module, with their licence texts, taken from the build being packed.

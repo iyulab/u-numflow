@@ -883,7 +883,9 @@ fn read_definitions(value: Option<JsValue>) -> Result<Vec<UnitDefinitionSpec>, R
 /// A reading `value` in the unit `from`, in the unit `to`: 20 `Cel` is
 /// 293.15 `K`. Units are UCUM expressions (`kW.h`, `m/s2`, `J/(kg.K)`) over
 /// the SI and the `definitions` given — e.g.
-/// `[{ symbol: "cal_IT", unit: "J", factor: 4.1868 }]`.
+/// `[{ symbol: "cal_IT", unit: "J", factor: 4.1868 }]`, or
+/// `[{ symbol: "[iU]", independent: true }]` for a unit that converts into
+/// nothing but itself and what is defined from it.
 ///
 /// # Errors
 /// `value_not_finite` (`parameter` `value`); `malformed_input` for an
@@ -935,7 +937,8 @@ pub fn unit_convert_difference(
 }
 
 /// What the unit expression `unit` stands for: its dimension in SI base units
-/// (`"kg.m2.s-2"`, with the exponents of m, kg, s, A, K, mol, cd), and
+/// (`"kg.m2.s-2"`, with the exponents of m, kg, s, A, K, mol, cd, and those of
+/// the `independent` units among the definitions), and
 /// `scale` / `offset` with `value_in_si = value · scale + offset`. Two units
 /// convert into each other exactly when their dimensions are equal.
 ///

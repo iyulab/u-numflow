@@ -65,6 +65,9 @@ double gj = units.Convert(1, "Gcal_IT", "GJ");            // 4.1868
 double kelvin = Units.Si.Convert(20, "Cel", "K");          // 293.15 — a reading
 double rise = Units.Si.ConvertDifference(20, "Cel", "K");  // 20 — a change
 string dimension = units.Info("toe").Dimension;            // "kg.m2.s-2"
+// A unit that converts into nothing else: [iU]/mL is not /mL
+var lab = new Units([UnitDefinition.Independent("[iU]")]);
+double perLitre = lab.Convert(1, "m[iU]/mL", "[iU]/L");    // 1
 ```
 
 ## Errors

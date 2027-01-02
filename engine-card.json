@@ -1609,7 +1609,7 @@
           }
         ],
         "limits": [
-          "SI units only (other units are defined by the caller); UCUM's special units (e.g. logarithmic) and the full annotation syntax are not covered."
+          "SI units only (other units, and quantities of their own, are defined by the caller); UCUM's special units (e.g. logarithmic) and the full annotation syntax are not covered."
         ]
       },
       "performance": {
@@ -1659,7 +1659,7 @@
           }
         ],
         "limits": [
-          "SI units only (other units are defined by the caller); UCUM's special units (e.g. logarithmic) and the full annotation syntax are not covered."
+          "SI units only (other units, and quantities of their own, are defined by the caller); UCUM's special units (e.g. logarithmic) and the full annotation syntax are not covered."
         ]
       },
       "performance": {
@@ -1669,7 +1669,7 @@
     },
     {
       "id": "unit_info",
-      "summary": "What a unit expression stands for: its dimension in SI base units (with the seven exponents), and the scale and offset that take a value to SI.",
+      "summary": "What a unit expression stands for: its dimension in SI base units (with the seven exponents, and those of the caller's independent units), and the scale and offset that take a value to SI.",
       "input": {
         "schema": "schemas/wasm.schema.json#/$defs/unit_info.input",
         "arguments": ["unit", "definitions"],
@@ -1709,7 +1709,7 @@
           }
         ],
         "limits": [
-          "SI units only (other units are defined by the caller); UCUM's special units (e.g. logarithmic) and the full annotation syntax are not covered."
+          "SI units only (other units, and quantities of their own, are defined by the caller); UCUM's special units (e.g. logarithmic) and the full annotation syntax are not covered."
         ]
       },
       "performance": {
